@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+:root {
+	font-family:
+		ui-rounded,
+		-apple-system,
+		BlinkMacSystemFont,
+		'Segoe UI',
+		sans-serif;
+}
+
+button {
+	cursor: pointer;
+}
+
+button:disabled {
+	cursor: not-allowed;
+	opacity: 0.45;
+}

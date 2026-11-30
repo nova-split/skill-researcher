@@ -1,0 +1,12 @@
+package-lock.json
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.tmp/
+.browser/
+node_modules/
+.svelte-kit/
+build/
