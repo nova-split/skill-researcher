@@ -7,7 +7,7 @@ interface Column {
 }
 
 interface Schema {
-	workspaces: { workspace_id: string; workspace_name: string }[];
+	workspaces: { workspace_id: string; workspace_name: string; level?: string }[];
 	tables: {
 		workspace_id: string;
 		table_id: string | number;
@@ -17,8 +17,16 @@ interface Schema {
 	}[];
 }
 
+export interface Found {
+	files: Table;
+	runs: Table;
+	workspaceId: string;
+	/** The caller's job workspace; undefined when this account cannot queue jobs. */
+	jobWorkspaceId?: string;
+}
+
 /** Resolve the experiment's two tables by name; ids differ between environments. */
-export async function findTables(): Promise<{ files: Table; runs: Table }> {
+export async function findTables(): Promise<Found> {
 	const schema: Schema = await (await api('/workspaces_tables')).json();
 	const workspaces = new Set(
 		schema.workspaces
@@ -36,7 +44,11 @@ export async function findTables(): Promise<{ files: Table; runs: Table }> {
 			columns: Object.fromEntries(columns.map((c) => [c.name, c.column_id]))
 		};
 	}
-	return { files: table('skill-researcher'), runs: table('runs') };
+	const files = table('skill-researcher');
+	const runs = table('runs');
+	const workspaceId = schema.tables.find((t) => t.table_id === runs.id)!.workspace_id;
+	const jobs = schema.workspaces.find((w) => w.workspace_name === 'seo' && w.level === 'owner');
+	return { files, runs, workspaceId, jobWorkspaceId: jobs?.workspace_id };
 }
 
 const rows = (table: Table) => `/tables/${encodeURIComponent(table.id)}/rows`;

@@ -26,6 +26,8 @@ export interface RunEntry {
 	status: string;
 	output: string;
 	error: string;
+	jobId: number;
+	createdMs: number;
 }
 
 export interface TreeNode {

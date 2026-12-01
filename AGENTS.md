@@ -42,7 +42,8 @@ compare how the AI output differs.
 
 - Frontend: Svelte 5 + SvelteKit (`adapter-static`, `ssr = false`). No Jekyll.
 - Base path: `/skill-researcher`; SPA fallback is `404.html`.
-- Backend: Lattice Cast at `https://stage-table.novasplit.ai` (login and data).
+- Backend: Lattice Cast at `https://stage-table.novasplit.ai` (login and data);
+  jobs are queued through `https://stage-ai.novasplit.ai`.
 - Deploy: every push to `main` builds and publishes through GitHub Actions to
   GitHub Pages.
 

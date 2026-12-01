@@ -6,6 +6,9 @@ import type { FileEntry, OpenFile, RunEntry } from '$lib/types';
 export const files = writable<FileEntry[]>([]);
 export const runs = writable<RunEntry[]>([]);
 export const openFile = writable<OpenFile | null>(null);
+/** The task being written; shared by the writer panel and the task page. */
+export const taskDraft = writable('');
+export const queueing = writable(false);
 
 export const loading = writable(false);
 export const busy = writable(false);
@@ -17,6 +20,7 @@ export function resetWorkspace(): void {
 	files.set([]);
 	runs.set([]);
 	openFile.set(null);
+	taskDraft.set('');
 	errorMessage.set('');
 }
 

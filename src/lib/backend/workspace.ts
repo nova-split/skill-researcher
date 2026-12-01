@@ -1,5 +1,6 @@
 /** Controllers: call the backend, then put its answer into the stores. */
 import { get } from 'svelte/store';
+import { jobStatus, submitJob } from '$lib/backend/jobs';
 import * as tables from '$lib/backend/tables';
 import { session } from '$lib/stores/auth.store';
 import {
@@ -8,13 +9,16 @@ import {
 	files,
 	loading,
 	openFile,
+	queueing,
 	resetWorkspace,
-	runs
+	runs,
+	taskDraft
 } from '$lib/stores/workspace.store';
 import type { FileEntry, Row, Table } from '$lib/types';
 import { pathProblem } from '$lib/utils/path';
 
-let found: { files: Table; runs: Table } | null = null;
+let found: tables.Found | null = null;
+let loadedFor = '';
 let request = 0;
 
 function fail(cause: unknown) {
@@ -34,27 +38,43 @@ async function fetchFiles(table: Table) {
 	files.set(rows.map((row) => toFile(row, table.columns)).filter((file) => file.path));
 }
 
-async function fetchRuns(table: Table) {
+async function fetchRuns({ runs: table, jobWorkspaceId }: tables.Found) {
 	const rows = await tables.listRows(table);
 	const column = table.columns;
-	runs.set(
-		rows.reverse().map((row) => ({
-			id: row.row_id,
-			prompt: String(row.row_data[column.prompt] ?? ''),
-			status: String(row.row_data[column.status] ?? ''),
-			output: String(row.row_data[column.output] ?? ''),
-			error: String(row.row_data[column.error] ?? '')
-		}))
+	const entries = rows.reverse().map((row) => ({
+		id: row.row_id,
+		prompt: String(row.row_data[column.prompt] ?? ''),
+		status: String(row.row_data[column.status] ?? ''),
+		output: String(row.row_data[column.output] ?? ''),
+		error: String(row.row_data[column.error] ?? ''),
+		jobId: Number(row.row_data[column.job_id] ?? 0),
+		createdMs: Number(row.row_data[column.created_ms] ?? 0)
+	}));
+	// A runner that dies early never updates its row; the queue knows it failed.
+	await Promise.all(
+		entries.filter(isPending).map(async (entry) => {
+			if (!jobWorkspaceId || !entry.jobId) return;
+			if ((await jobStatus(jobWorkspaceId, entry.jobId).catch(() => '')) === 'FAIL') {
+				entry.status = 'error';
+				entry.error = 'The job failed before it could report why.';
+			}
+		})
 	);
+	runs.set(entries);
 }
 
 export async function loadWorkspace(): Promise<void> {
-	resetWorkspace();
 	const user = get(session);
+	if (!user) return;
+	// Moving between pages keeps the open file and its unsaved text.
+	if (found && loadedFor === user.accessToken) return refreshRuns();
+	resetWorkspace();
+	found = null;
 	loading.set(true);
 	try {
 		found = await tables.findTables();
-		await Promise.all([fetchFiles(found.files), fetchRuns(found.runs)]);
+		await Promise.all([fetchFiles(found.files), fetchRuns(found)]);
+		loadedFor = user.accessToken;
 		// A response that arrives after sign-out must not fill the cache again.
 		if (get(session) !== user) resetWorkspace();
 	} catch (cause) {
@@ -177,4 +197,58 @@ export async function deleteOpenFile(): Promise<void> {
 		openFile.set(null);
 		await fetchFiles(table);
 	});
+}
+
+export function isPending(run: { status: string }): boolean {
+	return run.status === 'queued' || run.status === 'running';
+}
+
+export async function refreshRuns(): Promise<void> {
+	if (!found || !get(session)) return;
+	try {
+		await fetchRuns(found);
+	} catch (cause) {
+		fail(cause);
+	}
+}
+
+/** Record the task as a run, then put it on the job queue. */
+export async function enqueueTask(): Promise<void> {
+	const text = get(taskDraft);
+	if (get(queueing) || !found || !text.trim()) return;
+	const { runs: table, workspaceId, jobWorkspaceId } = found;
+	errorMessage.set('');
+	if (!jobWorkspaceId) return errorMessage.set('This account cannot queue jobs.');
+	if (new TextEncoder().encode(text).length > 100_000)
+		return errorMessage.set('The task is too long.');
+	queueing.set(true);
+	try {
+		const column = table.columns;
+		const row = await tables.createRow(table, {
+			[column.prompt]: text,
+			[column.status]: 'queued',
+			[column.created_ms]: Date.now()
+		});
+		try {
+			const title = `Skill run #${row.row_id}`;
+			const jobId = await submitJob(jobWorkspaceId, title, {
+				workspace_id: workspaceId,
+				run_id: row.row_id
+			});
+			await tables.patchRow(table, row.row_id, { [column.job_id]: jobId });
+			taskDraft.set('');
+		} catch (cause) {
+			const message = cause instanceof Error ? cause.message : 'Could not queue the job.';
+			await tables.patchRow(table, row.row_id, {
+				[column.status]: 'error',
+				[column.error]: message
+			});
+			errorMessage.set(message);
+		}
+	} catch (cause) {
+		fail(cause);
+	} finally {
+		queueing.set(false);
+		await refreshRuns();
+	}
 }

@@ -9,7 +9,7 @@ def test_file_round_trip(page, login):
     folder = f"zz-e2e-{int(time.time())}"
     answers = []
     page.on("dialog", lambda d: d.accept(answers.pop(0)) if d.type == "prompt" else d.accept())
-    nav = page.locator("nav")
+    nav = page.locator("nav[aria-label='Skill files']")
     title = page.locator("section span")
 
     def action(name):
@@ -32,8 +32,8 @@ def test_file_round_trip(page, login):
     title.filter(has_text="renamed.md").wait_for()
 
     page.reload()
-    page.click(f"nav button[title='{folder}']")
-    page.click(f"nav button[title='{folder}/renamed.md']")
+    page.click(f"button[title='{folder}']")
+    page.click(f"button[title='{folder}/renamed.md']")
     page.wait_for_selector(AREA)
     assert page.input_value(AREA) == "hello 中文\n"
     page.screenshot(path="/work/.browser/ide.png")
@@ -43,7 +43,7 @@ def test_file_round_trip(page, login):
     assert "relative path" in page.locator("[role=alert]").inner_text()
 
     action("Delete")
-    page.wait_for_selector(f"nav button[title='{folder}']", state="detached")
+    page.wait_for_selector(f"button[title='{folder}']", state="detached")
     page.reload()
     nav.locator("button[title]").first.wait_for()
-    assert page.locator(f"nav button[title='{folder}']").count() == 0
+    assert page.locator(f"button[title='{folder}']").count() == 0
