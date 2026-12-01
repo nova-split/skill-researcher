@@ -1,5 +1,8 @@
 # AGENTS.md
 
+Read `.agent-skills` first (a local, git-ignored link; never commit its content).
+For Svelte work follow `.agent-skills/developing/svelte`.
+
 ## This is a PUBLIC site
 
 Served at https://novasplit.ai/skill-researcher/. Treat everything in this
@@ -22,6 +25,8 @@ something is sensitive, leave it out.
 - No internal details in code, comments, docs, fixtures or commit messages:
   private repo contents, infrastructure, internal hostnames, account names,
   customer or user data.
+- Exception, approved by the owner: the stage backend hostnames may appear here
+  and in the bundle.
 - Test data and screenshots must be made up. Do not commit real prompts, outputs
   or rows from the backend.
 - A login screen does not hide the code. Access control must be enforced by the
@@ -37,6 +42,14 @@ compare how the AI output differs.
 
 - Frontend: Svelte 5 + SvelteKit (`adapter-static`, `ssr = false`). No Jekyll.
 - Base path: `/skill-researcher`; SPA fallback is `404.html`.
-- Backend: Lattice Cast at `https://table.novasplit.ai` (login and data).
+- Backend: Lattice Cast at `https://stage-table.novasplit.ai` (login and data).
 - Deploy: every push to `main` builds and publishes through GitHub Actions to
   GitHub Pages.
+
+## Verify
+
+- Lint and types: `npm run lint:check` and `npm run check` inside the image.
+- E2E: `docker compose up -d --build frontend`, then
+  `docker compose --profile test run --rm --build e2e`. Pass a test account in
+  `E2E_USER` / `E2E_PASSWORD`; never write it into a file in this repo.
+- Screenshots land in `.browser/` (git-ignored). Open and inspect them.

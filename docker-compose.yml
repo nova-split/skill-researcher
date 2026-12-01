@@ -4,7 +4,25 @@ services:
     volumes:
       - ./src:/app/src
     environment:
-      LC_PROXY_TARGET: ${LC_PROXY_TARGET:-https://table.novasplit.ai}
+      LC_PROXY_TARGET: ${LC_PROXY_TARGET:-https://stage-table.novasplit.ai}
     ports:
       - '127.0.0.1:14301:3000'
     command: npm run dev -- --host 0.0.0.0 --port 3000 --strictPort
+
+  e2e:
+    profiles: [test]
+    build:
+      context: ./e2e
+      network: host
+    network_mode: host
+    working_dir: /work/e2e
+    volumes:
+      - ./e2e:/work/e2e
+      - ./.browser:/work/.browser
+    environment:
+      BASE_URL: http://localhost:14301/skill-researcher
+      E2E_USER: ${E2E_USER:-}
+      E2E_PASSWORD: ${E2E_PASSWORD:-}
+      PYTHONPATH: /work/e2e
+      PYTHONDONTWRITEBYTECODE: '1'
+    command: pytest -v -p no:cacheprovider

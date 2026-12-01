@@ -38,6 +38,8 @@ jobs:
           persist-credentials: false
       - name: Build image
         run: docker build -t site .
+      - name: Lint
+        run: docker run --rm site npm run lint:check
       - name: Type check
         run: docker run --rm site npm run check
       - name: Extract static site from the container

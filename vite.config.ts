@@ -9,7 +9,7 @@ export default defineConfig({
 		// through this same-origin proxy.
 		proxy: {
 			'/api': {
-				target: process.env.LC_PROXY_TARGET || 'https://table.novasplit.ai',
+				target: process.env.LC_PROXY_TARGET || 'https://stage-table.novasplit.ai',
 				changeOrigin: true
 			}
 		}
