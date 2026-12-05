@@ -1,5 +1,6 @@
 /** Controllers: call the backend, then put its answer into the stores. */
 import { get } from 'svelte/store';
+import { uploadBundle } from '$lib/backend/bundle';
 import { jobStatus, submitJob } from '$lib/backend/jobs';
 import * as tables from '$lib/backend/tables';
 import { session } from '$lib/stores/auth.store';
@@ -15,6 +16,7 @@ import {
 	taskDraft
 } from '$lib/stores/workspace.store';
 import type { FileEntry, Row, Table } from '$lib/types';
+import { sha256Hex } from '$lib/utils/hash';
 import { pathProblem } from '$lib/utils/path';
 
 let found: tables.Found | null = null;
@@ -127,8 +129,7 @@ export function editDraft(draft: string): void {
 
 async function writeContent(table: Table, rowId: number, path: string, text: string, rev: number) {
 	const bytes = new TextEncoder().encode(text);
-	const digest = await crypto.subtle.digest('SHA-256', bytes);
-	const sha256 = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+	const sha256 = await sha256Hex(bytes);
 	const name = path.split('/').pop()!;
 	await tables.writeBlob(table, rowId, table.columns.content, new File([bytes], name));
 	await tables.patchRow(table, rowId, {
@@ -212,17 +213,18 @@ export async function refreshRuns(): Promise<void> {
 	}
 }
 
-/** Record the task as a run, then put it on the job queue. */
+/** Pack the skills, record the task as a run, then put it on the job queue. */
 export async function enqueueTask(): Promise<void> {
 	const text = get(taskDraft);
 	if (get(queueing) || !found || !text.trim()) return;
-	const { runs: table, workspaceId, jobWorkspaceId } = found;
+	const { files: skills, bundles, runs: table, workspaceId, jobWorkspaceId } = found;
 	errorMessage.set('');
 	if (!jobWorkspaceId) return errorMessage.set('This account cannot queue jobs.');
 	if (new TextEncoder().encode(text).length > 100_000)
 		return errorMessage.set('The task is too long.');
 	queueing.set(true);
 	try {
+		const bundleId = await uploadBundle(skills, bundles);
 		const column = table.columns;
 		const row = await tables.createRow(table, {
 			[column.prompt]: text,
@@ -230,10 +232,10 @@ export async function enqueueTask(): Promise<void> {
 			[column.created_ms]: Date.now()
 		});
 		try {
-			const title = `Skill run #${row.row_id}`;
-			const jobId = await submitJob(jobWorkspaceId, title, {
+			const jobId = await submitJob(jobWorkspaceId, {
 				workspace_id: workspaceId,
-				run_id: row.row_id
+				run_id: row.row_id,
+				bundle_id: bundleId
 			});
 			await tables.patchRow(table, row.row_id, { [column.job_id]: jobId });
 			taskDraft.set('');

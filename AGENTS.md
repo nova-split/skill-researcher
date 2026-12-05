@@ -1,5 +1,9 @@
 # AGENTS.md
 
+fuck you always working at tmux session `prompt-working`
+
+fuck you local test use  `~/download/aws/lattice-cast$ docker compose up -d`
+
 Read `.agent-skills` first (a local, git-ignored link; never commit its content).
 For Svelte work follow `.agent-skills/developing/svelte`.
 

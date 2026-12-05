@@ -1,20 +1,23 @@
 import { api } from '$lib/backend/http';
 import { JOB_BACKEND } from '$lib/backend/config';
 
+const BRAND_LABEL = 'skill-research';
+
 /**
- * Queue one skill run. Only ids are sent: the task text stays in the runs table,
- * so what the model receives is exactly what was written.
+ * Queue one skill run. Only ids are sent: the task text and the skill tar stay in
+ * their tables, so what the model receives is exactly what was written.
  */
 export async function submitJob(
 	jobWorkspaceId: string,
-	title: string,
-	input: { workspace_id: string; run_id: number }
+	input: { workspace_id: string; run_id: number; bundle_id: number }
 ): Promise<number> {
+	// The existing endpoint names the script to run; no task context is needed.
+	// The brand is only a label: the overview lists the job under it, and no
+	// brand_id means it belongs to no client.
 	const body = {
 		script_name: 'skill_run.py',
 		job_type: 'skill_run',
-		// The queue only accepts its known task types; this one needs no client.
-		task: { task_type: 'ocr', title },
+		brand: BRAND_LABEL,
 		input,
 		max_try_times: 1
 	};
